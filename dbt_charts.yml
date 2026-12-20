@@ -1,0 +1,8 @@
+# dbt Charts project for the voice dashboard.
+# The data file is generated locally by `uv run voice-dashboard` (TPC-H, scale factor 1).
+server:
+  port: 19410
+sources:
+  tpch:
+    type: duckdb
+    path: data/tpch.duckdb

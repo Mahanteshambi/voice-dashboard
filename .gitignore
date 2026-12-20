@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+!data/.gitkeep
+renders/
+.dct/
+.DS_Store
+node_modules/

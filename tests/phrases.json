@@ -1,0 +1,399 @@
+[
+ {
+  "say": "show only Europe",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "drill into Europe",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "zoom into Germany",
+  "expect": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "just the United States",
+  "expect": {
+   "vars": {
+    "region": "America",
+    "nation": "United States"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "filter to the UK",
+  "expect": {
+   "vars": {
+    "region": "Europe",
+    "nation": "United Kingdom"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "Middle East only",
+  "expect": {
+   "vars": {
+    "region": "Middle East"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "break it down by nation",
+  "expect": {
+   "vars": {},
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "show revenue by brand",
+  "expect": {
+   "vars": {},
+   "breakdown": "brand"
+  }
+ },
+ {
+  "say": "split by shipping mode",
+  "expect": {
+   "vars": {},
+   "breakdown": "ship_mode"
+  }
+ },
+ {
+  "say": "group by market segment",
+  "expect": {
+   "vars": {},
+   "breakdown": "segment"
+  }
+ },
+ {
+  "say": "monthly please",
+  "expect": {
+   "vars": {},
+   "breakdown": "month"
+  }
+ },
+ {
+  "say": "show 1995",
+  "expect": {
+   "vars": {
+    "year": 1995
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "nineteen ninety seven",
+  "expect": {
+   "vars": {
+    "year": 1997
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "third quarter of 1996",
+  "expect": {
+   "vars": {
+    "year": 1996,
+    "quarter": 3
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "Q2 1994 by month",
+  "expect": {
+   "vars": {
+    "year": 1994,
+    "quarter": 2
+   },
+   "breakdown": "month"
+  }
+ },
+ {
+  "say": "March 1993",
+  "expect": {
+   "vars": {
+    "year": 1993,
+    "month": 3,
+    "quarter": 1
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "automobile segment only",
+  "expect": {
+   "vars": {
+    "segment": "Automobile"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "machinery customers in Asia",
+  "expect": {
+   "vars": {
+    "segment": "Machinery",
+    "region": "Asia"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "manufacturer three",
+  "expect": {
+   "vars": {
+    "manufacturer": "Manufacturer 3"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "drill into manufacturer two",
+  "expect": {
+   "vars": {
+    "manufacturer": "Manufacturer 2"
+   },
+   "breakdown": "brand"
+  }
+ },
+ {
+  "say": "brand two three",
+  "expect": {
+   "vars": {
+    "brand": "Brand 23",
+    "manufacturer": "Manufacturer 2"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "only promo parts",
+  "expect": {
+   "vars": {
+    "part_type": "Promo"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "shipped by truck",
+  "expect": {
+   "vars": {
+    "ship_mode": "Truck"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "regular air",
+  "expect": {
+   "vars": {
+    "ship_mode": "Reg Air"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "urgent orders",
+  "expect": {
+   "vars": {
+    "priority": "Urgent"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "low priority orders in Japan",
+  "expect": {
+   "vars": {
+    "priority": "Low",
+    "nation": "Japan",
+    "region": "Asia"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "medium priority",
+  "expect": {
+   "vars": {
+    "priority": "Medium"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "medium parts",
+  "expect": {
+   "vars": {
+    "part_type": "Medium"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "Brazil and Argentina",
+  "expect": {
+   "vars": {
+    "nation": "Argentina",
+    "region": "America"
+   },
+   "breakdown": "customer"
+  },
+  "note": "one value per filter in slice 1; the longest match wins"
+ },
+ {
+  "say": "why did revenue drop in Europe?",
+  "expect_type": "question"
+ },
+ {
+  "say": "which nation has the highest revenue",
+  "expect_type": "question"
+ },
+ {
+  "say": "hello there",
+  "expect_type": "unknown"
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  },
+  "say": "clear the country",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  },
+  "say": "all regions",
+  "expect": {
+   "vars": {},
+   "breakdown": "customer"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  },
+  "say": "reset everything",
+  "expect": {
+   "vars": {},
+   "breakdown": "region"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  },
+  "say": "zoom out",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  },
+  "note": "customer has no strict parent filter; zoom out drops the deepest filter"
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  },
+  "say": "zoom out",
+  "expect": {
+   "vars": {},
+   "breakdown": "region"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  },
+  "say": "drill down",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "region": "Europe",
+    "nation": "France"
+   },
+   "breakdown": "customer"
+  },
+  "say": "show Asia",
+  "expect": {
+   "vars": {
+    "region": "Asia"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "start": {
+   "vars": {
+    "manufacturer": "Manufacturer 1",
+    "brand": "Brand 13"
+   },
+   "breakdown": "part_type"
+  },
+  "say": "manufacturer four",
+  "expect": {
+   "vars": {
+    "manufacturer": "Manufacturer 4"
+   },
+   "breakdown": "brand"
+  }
+ }
+]

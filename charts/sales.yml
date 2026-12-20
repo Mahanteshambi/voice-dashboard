@@ -1,0 +1,131 @@
+title: TPC-H sales explorer
+source: tpch
+
+# Dropdown values come from small values_* tables built next to `sales`,
+# so the board never scans 6M rows just to list options.
+# Every variable below can be set by voice. The voice page sends them as URL
+# parameters, e.g. /sales/?region=Europe&breakdown=nation
+variables:
+  region:
+    column: values_region.region
+  nation:
+    column: values_nation.nation
+  segment:
+    column: values_segment.segment
+  manufacturer:
+    column: values_manufacturer.manufacturer
+  brand:
+    column: values_brand.brand
+  part_type:
+    column: values_part_type.part_type
+  ship_mode:
+    column: values_ship_mode.ship_mode
+  priority:
+    column: values_priority.priority
+  year:
+    column: values_year.year
+  quarter:
+    column: values_quarter.quarter
+  month:
+    column: values_month.month
+  breakdown:
+    options:
+      static: [region, nation, customer, segment, manufacturer, brand, part_type, ship_mode, priority, year, quarter, month]
+    default: region
+
+queries:
+  filtered: |
+    SELECT * FROM sales
+    WHERE {{ filter('region', region) }}
+      AND {{ filter('nation', nation) }}
+      AND {{ filter('segment', segment) }}
+      AND {{ filter('manufacturer', manufacturer) }}
+      AND {{ filter('brand', brand) }}
+      AND {{ filter('part_type', part_type) }}
+      AND {{ filter('ship_mode', ship_mode) }}
+      AND {{ filter('priority', priority) }}
+      AND {{ filter('year', year) }}
+      AND {{ filter('quarter', quarter) }}
+      AND {{ filter('month', month) }}
+  kpis: |
+    SELECT SUM(revenue) AS revenue,
+           COUNT(DISTINCT order_key) AS orders,
+           AVG(discount) AS avg_discount,
+           AVG(CASE WHEN returned THEN 1.0 ELSE 0.0 END) AS return_rate
+    FROM {{ queries.filtered }}
+  trend: |
+    SELECT DATE_TRUNC('month', order_date) AS month_start, SUM(revenue) AS revenue
+    FROM {{ queries.filtered }}
+    WHERE order_date < DATE '1998-08-01'  -- TPC-H orders stop on 2 Aug 1998; skip the partial month
+    GROUP BY 1 ORDER BY 1
+  by_segment: |
+    SELECT
+      {% if breakdown == 'nation' %}nation
+      {% elif breakdown == 'customer' %}customer
+      {% elif breakdown == 'segment' %}segment
+      {% elif breakdown == 'manufacturer' %}manufacturer
+      {% elif breakdown == 'brand' %}brand
+      {% elif breakdown == 'part_type' %}part_type
+      {% elif breakdown == 'ship_mode' %}ship_mode
+      {% elif breakdown == 'priority' %}priority
+      {% elif breakdown == 'year' %}CAST(year AS VARCHAR)
+      {% elif breakdown == 'quarter' %}'Q' || quarter
+      {% elif breakdown == 'month' %}strftime(order_date, '%m %b')
+      {% else %}region{% endif %} AS segment,
+      SUM(revenue) AS revenue
+    FROM {{ queries.filtered }}
+    GROUP BY 1
+    ORDER BY {% if breakdown in ['year', 'quarter', 'month'] %}1{% else %}2 DESC{% endif %}
+    LIMIT 15
+charts:
+  k_revenue:
+    label: Revenue
+    query: kpis
+    type: kpi
+    value: revenue
+    style:
+      value:
+        format: currency_whole
+  k_orders:
+    label: Orders
+    query: kpis
+    type: kpi
+    value: orders
+  k_discount:
+    label: Average discount
+    query: kpis
+    type: kpi
+    value: avg_discount
+    style:
+      value:
+        format: percent
+  k_returns:
+    label: Returned lines
+    query: kpis
+    type: kpi
+    value: return_rate
+    style:
+      value:
+        format: percent
+  revenue_trend:
+    title: Revenue by month
+    query: trend
+    type: line
+    x: month_start
+    y: revenue
+    height: 340
+  revenue_split:
+    title: Revenue by {{ breakdown }} (top 15)
+    query: by_segment
+    type: bar
+    x: segment
+    y: revenue
+    height: 340
+    style:
+      orientation: horizontal
+rows:
+  - cols: [k_revenue, k_orders, k_discount, k_returns]
+  - cols:
+      - width: "55%"
+        rows: [revenue_trend]
+      - revenue_split
