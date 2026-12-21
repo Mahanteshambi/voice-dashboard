@@ -8,9 +8,12 @@
 </head>
 <body>
   <header>
-    <button id="mic" class="mic" aria-pressed="false" title="Start or stop listening (space)">
-      <span class="dot"></span><span id="mic-label">Start listening</span>
+    <button id="mic" class="mic" aria-pressed="false" title="Hold while you speak (or hold the space bar)">
+      <span class="dot"></span><span id="mic-label">Hold to talk</span>
     </button>
+    <label class="handsfree" title="Listen continuously; voice activity detection finds where each command ends">
+      <input id="hands-free" type="checkbox"> Hands-free
+    </label>
     <div id="status" class="status">Loading speech models...</div>
     <form id="type-form" class="type-form">
       <input id="type-input" type="text" placeholder="Or type a command, e.g. &quot;drill into Europe&quot;" autocomplete="off">

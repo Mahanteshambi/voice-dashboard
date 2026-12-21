@@ -130,7 +130,43 @@ export function normalize(text) {
   s = s.replace(/ brand ([1-5]) ([1-5]) /g, " brand $1$2 ");
   // two-digit year after "in", "of", "for", "year": "in 95" -> "in 1995"
   s = s.replace(/ (in|of|for|year|during) (9[2-8]) /g, " $1 19$2 ");
+  // speech engines often split "into"
+  s = s.replace(/ in to /g, " into ").replace(/ on to /g, " onto ");
   return s.replace(/\s+/g, " ").trim();
+}
+
+/** Damerau-Levenshtein distance (optimal string alignment), for near-miss words. */
+export function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+const FUZZY_VARS = ["nation", "region", "segment"];
+
+/** Single-word values close to a misheard word: "germeny" -> Germany. */
+function fuzzyValue(word, vocab) {
+  if (word.length < 4 || /\d/.test(word)) return null;
+  const limit = word.length >= 7 ? 2 : 1;
+  let best = null;
+  for (const v of FUZZY_VARS) {
+    for (const value of vocab[v] || []) {
+      const target = value.toLowerCase();
+      if (target.includes(" ")) continue;
+      const dist = editDistance(word, target);
+      if (dist > 0 && dist <= limit && (!best || dist < best.dist)) best = { v, value, dist };
+    }
+  }
+  return best;
 }
 
 function dimensionPattern() {
@@ -182,13 +218,20 @@ const RE = {
   reset: /\b(reset( everything| all| the (board|dashboard|filters))?|start over|clear (all|everything)( filters)?|remove all filters|show everything|show all( the)? data|from scratch)\b/,
   undo: /\b(undo|go back|back up|previous view|take that back)\b/,
   up: /\b(drill up|zoom out|go up|roll up|up a level|one level up|level up)\b/,
-  drill: /\b(drill|zoom|dig|deep dive|double click|focus|expand|open up|break open)\b/,
+  drill: /\b(drill|drills|drilling|drilled|trill|zoom|zooming|zoomed|dig|deep dive|double click|focus|expand|open up|break open|go into|look into)\b/,
   question: /^(why|how come|how did|how does|how much|how many|what|which|who|where|when|explain|is|are|did|does|do|can you explain|tell me why|compare)\b/,
   why: /\b(why|explain|reason|cause|caused|driver|drivers|driving|insight|insights|anomal)/,
   clearDim: /\b(clear|remove|drop|reset|forget|without|ignore|no)( the| any)? ([a-z ]+?)( filter| filters)?$/,
   allDim: /\b(all|any|every|each)( the)? ([a-z]+( [a-z]+)?)/,
   by: /\b(by|per|across|over|break(ing)?( it| this| that)? down by|broken down by|split by|split it by|group(ed)? by|for each|for every|compare)( the)? ([a-z ]+)/,
 };
+
+// Ordinary words that must never be "corrected" into a value.
+const STOPWORDS = new Set(("show only just with into onto from that this then them they there their what when "
+  + "where which while about after again all also back down drill zoom focus over please revenue sales "
+  + "orders order total some much many more most less like look make give tell break split group each every "
+  + "other change chart graph board filter filters clear remove reset value values level levels year years "
+  + "month months quarter quarters let lets data view can could would should have want need okay yeah").split(" "));
 
 const ADVERB_BREAKDOWN = { monthly: "month", quarterly: "quarter", yearly: "year", annually: "year", annual: "year" };
 
@@ -241,6 +284,16 @@ export function route(transcript, vocab) {
   for (const { phrase, v, value } of valuePhrases(vocab)) {
     if (set[v] !== undefined) continue;
     take(wordRe(phrase), () => (set[v] = value));
+  }
+
+  // Near misses from speech recognition: "germeny" -> Germany (only if nothing exact matched there).
+  for (const word of rest.trim().split(" ")) {
+    if (STOPWORDS.has(word) || DIM_WORDS.some(([w]) => w === word)) continue;
+    const hit = fuzzyValue(word, vocab);
+    if (hit && set[hit.v] === undefined) {
+      set[hit.v] = hit.value;
+      rest = rest.replace(wordRe(word), " ");
+    }
   }
 
   // Breakdown: "by nation", "break it down by brand", "monthly".

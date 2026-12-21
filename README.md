@@ -20,11 +20,25 @@ The first run:
 1. Generates the demo data (TPC-H scale 1, about 6M order lines) into `data/tpch.duckdb`. This takes about 10 seconds and needs no download beyond the Python packages.
 2. Starts the dbt Charts board server on http://127.0.0.1:19410/sales/.
 3. Opens the voice page on http://127.0.0.1:8765/.
-4. Downloads the speech models (Silero VAD and Moonshine base) from Hugging Face into the browser cache. This happens once, and the status line shows progress.
+4. Downloads the speech model (Whisper small.en, about 250 MB with WebGPU) from Hugging Face into the browser cache. This happens once, and the status line shows progress.
 
-Then press **Start listening** (or the space bar), allow the microphone, and speak. You can also type commands in the box, or click the examples on the right.
+Then **hold the space bar (or the button) while you speak**, and let go when you're done. Allow the microphone the first time. You can also type commands in the box, or click the examples on the right.
+
+Tick **Hands-free** to talk without holding a key: Silero VAD then decides where each command ends. It also picks up background talk, so hold-to-talk is the default.
 
 Use Chrome for the fastest speech recognition (WebGPU). Other browsers fall back to WebAssembly, which is slower.
+
+### Choosing the speech model
+
+Add `?stt=` to the page URL:
+
+| URL | Model | Notes |
+| --- | --- | --- |
+| http://127.0.0.1:8765/ | Whisper small.en | Default with WebGPU. Most accurate on names like "Germany". |
+| http://127.0.0.1:8765/?stt=whisper-base | Whisper base.en | Smaller and faster; default without WebGPU. |
+| http://127.0.0.1:8765/?stt=moonshine | Moonshine base | Fastest (about 0.1 s), but misheard short commands in testing. |
+
+If a model fails to load, the page falls back to the next one and the status line says which model is in use.
 
 Options: `uv run voice-dashboard --help` (ports, `--scale 0.1` for smaller data, `--rebuild`).
 
@@ -46,15 +60,15 @@ Every command shows its JSON action and its timing in the log: speech to text, r
 ## How it works
 
 ```
-mic ─▶ AudioWorklet (16 kHz chunks)
-     ─▶ Web Worker: Silero VAD finds the end of speech, Moonshine transcribes   [browser]
+mic ─▶ AudioWorklet (16 kHz chunks), recorded while you hold the key
+     ─▶ Web Worker: Whisper transcribes (Silero VAD finds the end in hands-free) [browser]
      ─▶ router.js: transcript → {"set": {"region": "Europe"}, "drill": true}    [browser, <1 ms]
      ─▶ iframe URL ?region=Europe&breakdown=nation
      ─▶ dct serve renders charts/sales.yml with those variables                 [local server]
 ```
 
 - `charts/sales.yml` is the board, written in [dbt Charts](https://github.com/dbt-labs/dbt-charts) YAML + SQL. Every voice command just sets its variables, which `dct serve` reads from the URL.
-- `web/router.js` is the local router: a keyword grammar built from the board's own values (`data/vocab.json`), with synonyms ("the UK", "automotive"), spoken numbers ("nineteen ninety five") and drill paths.
+- `web/router.js` is the local router: a keyword grammar built from the board's own values (`data/vocab.json`), with synonyms ("the UK", "automotive"), spoken numbers ("nineteen ninety five"), drill paths, and near-miss correction for place and segment names ("Germeny" → Germany).
 - `web/stt-worker.js` runs speech recognition with [Transformers.js](https://github.com/huggingface/transformers.js).
 - `src/voice_dashboard/` builds the data, starts `dct serve`, and serves the page.
 

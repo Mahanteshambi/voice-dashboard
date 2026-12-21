@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   mic: $("mic"), micLabel: $("mic-label"), status: $("status"), form: $("type-form"),
   input: $("type-input"), chips: $("chips"), board: $("board"), boardWrap: document.querySelector(".board"),
-  log: $("log"), examples: $("examples"), undo: $("undo"), reset: $("reset"),
+  log: $("log"), examples: $("examples"), undo: $("undo"), reset: $("reset"), handsFree: $("hands-free"),
 };
 
 const EXAMPLES = [
@@ -160,12 +160,27 @@ for (const ex of EXAMPLES) {
 }
 
 // ---------- speech ----------
+// Hold-to-talk (default): hold the button or the space bar while you speak.
+// Hands-free: Silero VAD in the worker decides when you stopped.
+// Speech model: ?stt=whisper-small (default on WebGPU) | whisper-base | moonshine
 let worker;
-let audio = null; // {stream, ctx, node}
+let mic = null;          // {stream, ctx, node}
 let ready = false;
+let holding = false;
+let handsFree = false;
+let held = [];           // chunks recorded while holding
+let preroll = [];        // last ~300 ms before the key went down
+const PREROLL_CHUNKS = 10; // 10 x 512 samples at 16 kHz = 320 ms
+let modelLabel = "";
 
 function setStatus(text) {
   els.status.textContent = text;
+}
+function idleStatus() {
+  if (!ready) return;
+  setStatus(handsFree
+    ? `Hands-free: listening (${modelLabel}). Just speak.`
+    : `Hold space or the button while you speak (${modelLabel}).`);
 }
 
 function startWorker() {
@@ -176,24 +191,31 @@ function startWorker() {
       progress[data.file] = data.progress;
       const vals = Object.values(progress);
       const pct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-      setStatus(`Downloading speech models... ${pct}% (first run only)`);
+      setStatus(`Downloading speech model... ${pct}% (first run only)`);
     } else if (data.type === "status") {
+      if (data.model) modelLabel = `${data.model}, ${data.device}`;
       if (data.status === "ready") {
         ready = true;
         els.mic.disabled = false;
-        setStatus(audio ? "Listening. Say a command." : `Speech ready (${data.device || "local"}). Press Start or space.`);
-      } else setStatus(data.message);
+        if (data.message) setStatus(data.message); else idleStatus();
+      } else if (data.message) setStatus(data.message);
       els.mic.classList.toggle("speaking", data.status === "speaking");
     } else if (data.type === "output") {
       if (data.text) handle(data.text, { sttMs: data.sttMs, detectedAt: data.detectedAt });
+      else idleStatus();
+    } else if (data.type === "warn") {
+      console.warn(data.message);
     } else if (data.type === "error") {
-      setStatus(`Speech models failed to load: ${data.message}. Typing still works.`);
+      setStatus(`Speech error: ${data.message}. Typing still works.`);
     }
   };
   worker.onerror = (e) => setStatus(`Speech models could not load (${e.message || "check your network or the browser console"}). Typing still works.`);
+  const model = new URLSearchParams(location.search).get("stt") || undefined;
+  worker.postMessage({ type: "init", model });
 }
 
-async function startMic() {
+async function openMic() {
+  if (mic) return;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, autoGainControl: true, noiseSuppression: true },
   });
@@ -204,46 +226,89 @@ async function startMic() {
     numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1,
     channelCountMode: "explicit", channelInterpretation: "discrete",
   });
-  node.port.onmessage = ({ data }) => worker.postMessage({ buffer: data.buffer });
+  node.port.onmessage = ({ data }) => {
+    if (handsFree) worker.postMessage({ type: "chunk", buffer: data.buffer });
+    else if (holding) held.push(data.buffer);
+    else {
+      preroll.push(data.buffer);
+      if (preroll.length > PREROLL_CHUNKS) preroll.shift();
+    }
+  };
   source.connect(node);
-  audio = { stream, ctx, node };
+  mic = { stream, ctx, node };
 }
 
-function stopMic() {
-  if (!audio) return;
-  audio.stream.getTracks().forEach((t) => t.stop());
-  audio.node.disconnect();
-  audio.ctx.close();
-  audio = null;
-  worker.postMessage({ type: "reset" });
+function closeMic() {
+  if (!mic) return;
+  mic.stream.getTracks().forEach((t) => t.stop());
+  mic.node.disconnect();
+  mic.ctx.close();
+  mic = null;
 }
 
-async function toggleMic() {
-  if (!ready) return;
-  if (audio) {
-    stopMic();
-    els.mic.setAttribute("aria-pressed", "false");
-    els.micLabel.textContent = "Start listening";
-    setStatus("Paused. Press Start or space.");
-    return;
-  }
+async function pressTalk() {
+  if (!ready || holding || handsFree) return;
   try {
-    await startMic();
-    els.mic.setAttribute("aria-pressed", "true");
-    els.micLabel.textContent = "Stop listening";
-    setStatus("Listening. Say a command.");
+    await openMic();
   } catch (e) {
     setStatus(`Microphone unavailable: ${e.message}`);
+    return;
   }
+  holding = true;
+  held = [...preroll];
+  preroll = [];
+  els.mic.setAttribute("aria-pressed", "true");
+  els.mic.classList.add("speaking");
+  setStatus("Listening... release when done.");
 }
 
-els.mic.addEventListener("click", toggleMic);
-document.addEventListener("keydown", (e) => {
-  if (e.code === "Space" && document.activeElement !== els.input) {
-    e.preventDefault();
-    toggleMic();
+function releaseTalk() {
+  if (!holding) return;
+  const releasedAt = Date.now();
+  // Keep recording 200 ms more so the last word isn't clipped.
+  setTimeout(() => {
+    holding = false;
+    els.mic.setAttribute("aria-pressed", "false");
+    els.mic.classList.remove("speaking");
+    const n = held.reduce((a, b) => a + b.length, 0);
+    const audio = new Float32Array(n);
+    let o = 0;
+    for (const b of held) { audio.set(b, o); o += b.length; }
+    held = [];
+    worker.postMessage({ type: "utterance", audio, releasedAt }, [audio.buffer]);
+  }, 200);
+}
+
+async function setHandsFree(on) {
+  if (!ready) {
+    els.handsFree.checked = false;
+    return;
   }
+  handsFree = on;
+  worker.postMessage({ type: "handsfree", on });
+  els.micLabel.textContent = on ? "Hands-free on" : "Hold to talk";
+  els.mic.setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) {
+    try { await openMic(); } catch (e) { setStatus(`Microphone unavailable: ${e.message}`); }
+  }
+  idleStatus();
+}
+
+els.mic.addEventListener("pointerdown", (e) => { e.preventDefault(); pressTalk(); });
+els.mic.addEventListener("pointerup", releaseTalk);
+els.mic.addEventListener("pointerleave", releaseTalk);
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || document.activeElement === els.input) return;
+  e.preventDefault();
+  if (!e.repeat) pressTalk();
 });
+document.addEventListener("keyup", (e) => {
+  if (e.code !== "Space" || document.activeElement === els.input) return;
+  e.preventDefault();
+  releaseTalk();
+});
+els.handsFree.addEventListener("change", () => setHandsFree(els.handsFree.checked));
+window.addEventListener("pagehide", closeMic);
 
 // ---------- start ----------
 config = await (await fetch("/api/config")).json();

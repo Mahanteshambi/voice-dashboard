@@ -264,6 +264,61 @@
   "note": "one value per filter in slice 1; the longest match wins"
  },
  {
+  "say": "Drill in to Europe.",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "Let's do Europe.",
+  "expect": {
+   "vars": {
+    "region": "Europe"
+   },
+   "breakdown": "nation"
+  }
+ },
+ {
+  "say": "Zoom in to Germeny",
+  "expect": {
+   "vars": {
+    "region": "Europe",
+    "nation": "Germany"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "show me japn",
+  "expect": {
+   "vars": {
+    "region": "Asia",
+    "nation": "Japan"
+   },
+   "breakdown": "customer"
+  }
+ },
+ {
+  "say": "Furnture segment",
+  "expect": {
+   "vars": {
+    "segment": "Furniture"
+   },
+   "breakdown": "region"
+  }
+ },
+ {
+  "say": "Select your look.",
+  "expect_type": "unknown"
+ },
+ {
+  "say": "Yeah, what is this?",
+  "expect_type": "unknown"
+ },
+ {
   "say": "why did revenue drop in Europe?",
   "expect_type": "question"
  },
